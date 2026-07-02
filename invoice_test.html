@@ -1,0 +1,737 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Sri Ram Printing Press - Invoice (Test)</title>
+<style>
+  :root { --accent:#0b5ed7; --muted:#666; --paper:#fff; --bg:#f4f6f8; font-family: Arial, Helvetica, sans-serif;}
+  body { margin:0; padding:20px; background:var(--bg); color:#222; }
+  .invoice-wrap { max-width:1100px; margin:0 auto; background:var(--paper); padding:24px; box-shadow:0 2px 8px rgba(0,0,0,.06); }
+  header { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-bottom:18px;}
+  .brand { font-size:22px; font-weight:800; color:var(--accent); }
+  .small { color:var(--muted); font-size:13px; }
+  .left, .right { flex:1; }
+  .right { text-align:right; }
+  .details { display:flex; justify-content:space-between; gap:12px; margin-bottom:12px; }
+  .box { background:#fafafa; padding:10px; border:1px solid #eee; border-radius:6px; font-size:14px; }
+  table { width:100%; border-collapse:collapse; margin-top:8px; font-size:14px; }
+  th, td { padding:8px 6px; border-bottom:1px solid #eee; text-align:left; vertical-align:middle; }
+  th { background:#fafafa; color:#333; font-weight:600; }
+  td.right, .amount, .final { text-align:right; }
+  input[type="number"], input[type="text"], select, textarea { padding:6px 8px; border:1px solid #ddd; border-radius:4px; width:100%; box-sizing:border-box; font-size:13px; }
+  textarea { resize:vertical; min-height:56px; }
+  tfoot td { font-weight:700; font-size:15px; }
+  .total-row td { border-top:2px solid #ddd; }
+  .notes { margin-top:14px; font-size:13px; color:var(--muted); }
+  .actions { margin-top:18px; display:flex; gap:8px; align-items:center; }
+  .btn { padding:8px 12px; border-radius:6px; background:var(--accent); color:#fff; border:none; cursor:pointer; }
+  .btn.secondary { background:#6c757d; color:#fff; }
+  .form-row { display:flex; gap:8px; align-items:center; margin:8px 0; flex-wrap:wrap; }
+  .small-label { font-size:12px; color:var(--muted); margin-bottom:6px; display:block; }
+  .remove-btn { background:#dc3545; color:#fff; border:none; padding:6px 8px; border-radius:4px; cursor:pointer; }
+  .center { text-align:center; }
+  .muted-note { color:var(--muted); font-size:12px; margin-top:6px; }
+  .inline { display:inline-block; vertical-align:middle; }
+  @media print {
+    body { background:#fff; }
+    .invoice-wrap { box-shadow:none; margin:0; }
+    .actions, .controls, .modal-backdrop { display:none; }
+  }
+</style>
+</head>
+<body>
+  <div class="invoice-wrap" id="invoice">
+    <header>
+      <div class="left">
+        <div class="brand">Sri Ram Printing Press</div>
+        <div style="margin-top:6px; font-size:14px;">
+          <div id="comp-address">west by pass road, ward no 07, madhepura</div>
+          <div id="comp-phones">Phone: 7979774874, 8340636830</div>
+        </div>
+      </div>
+
+      <!-- Top right: invoice number and New Bill -->
+      <div class="right">
+        <div class="box" style="display:inline-block; min-width:220px; text-align:left;">
+          <div style="font-size:13px; color:var(--muted)">Invoice</div>
+          <div style="margin-top:6px;">
+            <label class="small-label" style="margin:0 0 4px 0;">Invoice No.</label>
+            <div style="display:flex; gap:8px;">
+              <input id="inv-number" type="text" value="INV-0001" />
+              <button class="btn secondary" id="newBillBtn" title="Create new bill">New Bill</button>
+            </div>
+            <div style="margin-top:8px;">
+              <label><input id="applyGst" type="checkbox" /> Apply GST</label>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div class="details">
+      <div style="flex:1">
+        <div class="small">Bill To</div>
+        <div class="box" id="bill-to">
+          <strong id="bill-name">Customer Name</strong><br/>
+          <div id="bill-address">Customer Address line 1</div>
+          <div id="bill-phone">Phone: </div>
+
+          <!-- three empty boxes under Bill To (cleared on New Bill) -->
+          <div style="display:flex; gap:8px; margin-top:10px;">
+            <input id="bt-field-1" placeholder="Field 1" />
+            <input id="bt-field-2" placeholder="Field 2" />
+            <input id="bt-field-3" placeholder="Field 3" />
+          </div>
+
+          <div style="margin-top:8px;">
+            <button class="btn secondary" id="editCustomerBtn">Edit Customer</button>
+          </div>
+        </div>
+      </div>
+
+      <div style="width:300px">
+        <div class="small">Payment & Tax</div>
+        <div class="box">
+          <div>Due: On receipt</div>
+          <div style="margin-top:6px">
+            <label class="small-label">Payment Method</label>
+            <select id="paymentMethod">
+              <option value="cash">Cash</option>
+              <option value="bank">Bank Transfer</option>
+              <option value="upi">UPI</option>
+              <option value="credit">Credit</option>
+            </select>
+          </div>
+
+          <!-- GST controls: optional -->
+          <div id="gstControls" style="margin-top:8px; display:none;">
+            <label class="small-label">GSTIN (enter when available)</label>
+            <input id="gstin" type="text" placeholder="GSTIN (optional)"/>
+            <div style="margin-top:6px;">
+              <label class="small-label">GST %</label>
+              <input id="taxRate" type="number" value="18" min="0" step="0.01"/>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Product chooser and forms -->
+    <div class="box controls" style="margin-bottom:10px;">
+      <div style="display:flex; gap:12px; align-items:center; flex-wrap:wrap;">
+        <div style="width:220px;">
+          <label class="small-label">Choose Product</label>
+          <select id="productSelect">
+            <option value="flex">Flex</option>
+            <option value="handbill">Handbill</option>
+            <option value="visiting">Visiting Card</option>
+            <option value="sadi">Sadi Card</option>
+          </select>
+        </div>
+        <div style="flex:1;">
+          <div class="muted-note">Select a product to reveal its specification form. Enter the rate you will give for this customer.</div>
+        </div>
+      </div>
+    </div>
+
+    <div id="productForms">
+      <!-- Flex form -->
+      <div class="box controls" id="form-flex">
+        <div style="display:flex; gap:12px; align-items:flex-start; flex-wrap:wrap;">
+          <div style="width:220px;">
+            <label class="small-label">Flex Type</label>
+            <select id="flexType">
+              <option value="general">General</option>
+              <option value="star">Star</option>
+              <option value="blackstar">Black Star</option>
+              <option value="backlit">Backlit</option>
+              <option value="venyal">Venyal</option>
+              <option value="oneway">One Way</option>
+            </select>
+          </div>
+
+          <div style="width:180px;">
+            <label class="small-label">Rate category</label>
+            <select id="flexRateCategory">
+              <option value="per_sqft">Per sq.ft</option>
+              <option value="per_piece">Per piece</option>
+              <option value="per_running_ft">Per running ft</option>
+            </select>
+          </div>
+
+          <div style="width:90px;">
+            <label class="small-label">Width (ft)</label>
+            <input id="flexWidth" type="number" min="0" step="0.01" value="4"/>
+          </div>
+
+          <div style="width:90px;">
+            <label class="small-label">Height (ft)</label>
+            <input id="flexHeight" type="number" min="0" step="0.01" value="6"/>
+          </div>
+
+          <div style="width:90px;">
+            <label class="small-label">Qty</label>
+            <input id="flexQty" type="number" min="1" step="1" value="1"/>
+          </div>
+
+          <div style="width:120px;">
+            <label class="small-label">Rate ₹ (you enter)</label>
+            <input id="flexRate" type="number" min="0" step="0.01" value="40"/>
+          </div>
+
+          <div style="width:100px;">
+            <label class="small-label">&nbsp;</label>
+            <button class="btn" id="addFlexBtn">Add Flex</button>
+          </div>
+        </div>
+        <div class="muted-note">Unit is hidden — system assumes feet. Per sq.ft uses width×height×qty×rate. Per running ft uses width×qty×rate. Per piece uses qty×rate.</div>
+      </div>
+
+      <!-- Handbill form -->
+      <div class="box controls" id="form-handbill" style="display:none;">
+        <div style="display:flex; gap:12px; align-items:flex-start; flex-wrap:wrap;">
+          <div style="width:160px;">
+            <label class="small-label">Colour Type</label>
+            <select id="hbColour">
+              <option value="single">Single colour</option>
+              <option value="multi">Multi colour</option>
+            </select>
+          </div>
+
+          <div style="width:140px;">
+            <label class="small-label">Paper Type</label>
+            <select id="hbPaper">
+              <option value="normal">Normal paper</option>
+              <option value="century">Century paper</option>
+              <option value="art">Art paper</option>
+            </select>
+          </div>
+
+          <div style="width:120px;">
+            <label class="small-label">Size</label>
+            <select id="hbSize">
+              <option value="A8">A8</option>
+              <option value="A4" selected>A4</option>
+              <option value="A3">A3</option>
+              <option value="custom">Custom (inches)</option>
+            </select>
+          </div>
+
+          <div style="width:90px;">
+            <label class="small-label">Qty (pcs)</label>
+            <input id="hbQty" type="number" min="1" step="1" value="1000"/>
+          </div>
+
+          <div style="width:100px;">
+            <label class="small-label">Per 1000 ₹ (you enter)</label>
+            <input id="hbRate" type="number" min="0" step="0.01" value="200"/>
+          </div>
+
+          <div style="width:100px;">
+            <label class="small-label">Custom W (in)</label>
+            <input id="hbCustomW" type="number" min="0" step="0.01" value="0" disabled/>
+          </div>
+          <div style="width:100px;">
+            <label class="small-label">Custom H (in)</label>
+            <input id="hbCustomH" type="number" min="0" step="0.01" value="0" disabled/>
+          </div>
+
+          <div style="width:100px;">
+            <label class="small-label">&nbsp;</label>
+            <button class="btn" id="addHandbillBtn">Add Handbill</button>
+          </div>
+        </div>
+        <div class="muted-note">Price per 1000: Amount = (qty / 1000) × rate_per_1000. Custom size inputs are for metadata only.</div>
+      </div>
+
+      <!-- Visiting card form -->
+      <div class="box controls" id="form-visiting" style="display:none;">
+        <div style="display:flex; gap:12px; align-items:center; flex-wrap:wrap;">
+          <div style="width:240px;">
+            <label class="small-label">Description</label>
+            <input id="visitingDesc" type="text" value="Visiting Cards - Double Sided (100 qty)"/>
+          </div>
+          <div style="width:90px;">
+            <label class="small-label">Qty</label>
+            <input id="visitingQty" type="number" min="1" step="1" value="100"/>
+          </div>
+          <div style="width:120px;">
+            <label class="small-label">Rate ₹ (you enter)</label>
+            <input id="visitingRate" type="number" min="0" step="0.01" value="1200"/>
+          </div>
+          <div style="width:100px;">
+            <label class="small-label">&nbsp;</label>
+            <button class="btn" id="addVisitingBtn">Add</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sadi Card form -->
+      <div class="box controls" id="form-sadi" style="display:none;">
+        <div style="display:flex; gap:12px; align-items:center; flex-wrap:wrap;">
+          <div style="width:240px;">
+            <label class="small-label">Description</label>
+            <input id="sadiDesc" type="text" value="Sadi Card Printing"/>
+          </div>
+          <div style="width:90px;">
+            <label class="small-label">Qty</label>
+            <input id="sadiQty" type="number" min="1" step="1" value="100"/>
+          </div>
+          <div style="width:120px;">
+            <label class="small-label">Rate ₹ (you enter)</label>
+            <input id="sadiRate" type="number" min="0" step="0.01" value="150"/>
+          </div>
+          <div style="width:100px;">
+            <label class="small-label">&nbsp;</label>
+            <button class="btn" id="addSadiBtn">Add</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Items table -->
+    <table id="itemsTable" aria-label="Invoice items">
+      <thead>
+        <tr>
+          <th style="width:4%;">#</th>
+          <th>Description</th>
+          <th style="width:10%;">Qty</th>
+          <th style="width:10%;">Rate (₹)</th>
+          <th style="width:12%;">Amount (₹)</th>
+          <th style="width:10%;">Extra %</th>
+          <th style="width:12%;">Final Price (₹)</th>
+          <th style="width:8%;" class="center">Action</th>
+        </tr>
+      </thead>
+      <tbody id="items"></tbody>
+      <tfoot>
+        <tr class="total-row">
+          <td colspan="4"></td>
+          <td class="right">Subtotal</td>
+          <td colspan="2" class="right" id="subtotal">0.00</td>
+          <td></td>
+        </tr>
+        <tr id="taxRow" style="display:none;">
+          <td colspan="4"></td>
+          <td class="right">GST (<span id="taxRateLabel">18</span>%)</td>
+          <td colspan="2" class="right" id="tax">0.00</td>
+          <td></td>
+        </tr>
+        <tr>
+          <td colspan="4"></td>
+          <td class="right">Total (before round)</td>
+          <td colspan="2" class="right" id="totalBeforeRound">0.00</td>
+          <td></td>
+        </tr>
+        <tr>
+          <td colspan="4"></td>
+          <td class="right">Round Off</td>
+          <td colspan="2" class="right" id="roundOff">0.00</td>
+          <td></td>
+        </tr>
+        <tr>
+          <td colspan="4"></td>
+          <td class="right">Advance (₹)</td>
+          <td colspan="2" class="right"><input id="advance" type="number" value="0" min="0" step="0.01" /></td>
+          <td></td>
+        </tr>
+        <tr>
+          <td colspan="4"></td>
+          <td class="right">Total Payable (₹)</td>
+          <td colspan="2" class="right" id="totalPayable">0.00</td>
+          <td></td>
+        </tr>
+        <tr>
+          <td colspan="4"></td>
+          <td class="right">Rest (Balance)</td>
+          <td colspan="2" class="right" id="restBalance">0.00</td>
+          <td></td>
+        </tr>
+      </tfoot>
+    </table>
+
+    <div class="notes">
+      <div><strong>Notes:</strong></div>
+      <div>1. Goods once sold will not be taken back.</div>
+      <div>2. Printed job delivery will be subject to final approval and payment clearance.</div>
+      <div>3. Final Price = Amount × (1 + Extra%/100). Use negative Extra% for discounts.</div>
+      <div>4. Total Payable is rounded to the nearest rupee; the Round Off line shows the adjustment.</div>
+    </div>
+
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-top:22px;">
+      <div style="font-size:13px; color:var(--muted)">For any queries contact the phone above.</div>
+      <div style="text-align:center;">
+        <div style="font-weight:700;">Authorised Signatory</div>
+        <div style="height:46px; width:160px; border-bottom:1px dashed #ccc; margin-top:10px;"></div>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="btn" onclick="window.print()">Print / Save as PDF</button>
+      <button class="btn secondary" onclick="downloadJSON()">Download JSON</button>
+    </div>
+  </div>
+
+  <!-- Customer edit modal -->
+  <div class="modal-backdrop" id="modalBackdrop" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.4);align-items:center;justify-content:center;z-index:1000;">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <h3 id="modalTitle">Edit Customer</h3>
+      <div class="row">
+        <label class="small-label">Customer Name</label>
+        <input id="modalName" type="text"/>
+      </div>
+      <div class="row">
+        <label class="small-label">Address</label>
+        <textarea id="modalAddress"></textarea>
+      </div>
+      <div class="row" style="display:flex; gap:8px;">
+        <div style="flex:1;">
+          <label class="small-label">Phone 1</label>
+          <input id="modalPhone1" type="text"/>
+        </div>
+        <div style="flex:1;">
+          <label class="small-label">Phone 2</label>
+          <input id="modalPhone2" type="text"/>
+        </div>
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px;">
+        <button class="btn secondary" id="modalCancel">Cancel</button>
+        <button class="btn" id="modalSave">Save</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+  // Utility
+  function parseNum(s){ return Number(String(s).replace(/,/g,'')||0); }
+  function formatNum(n){ return Number(n||0).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
+  function pad(n, len){ return String(n).padStart(len,'0'); }
+
+  // Invoice counters (persisted)
+  const STORAGE_KEY_GST = 'srp_gst_counter';
+  const STORAGE_KEY_NO_GST = 'srp_nogst_counter';
+  function getCounter(key){ return parseInt(localStorage.getItem(key) || '0', 10); }
+  function incCounter(key){ const v = getCounter(key)+1; localStorage.setItem(key, String(v)); return v; }
+
+  // Elements
+  const applyGstEl = document.getElementById('applyGst');
+  const gstControlsEl = document.getElementById('gstControls');
+  const taxRateEl = document.getElementById('taxRate');
+  const taxRateLabel = document.getElementById('taxRateLabel');
+  const gstinEl = document.getElementById('gstin');
+  const invNumberEl = document.getElementById('inv-number');
+  const newBillBtn = document.getElementById('newBillBtn');
+
+  // Show/hide GST controls
+  applyGstEl.addEventListener('change', function(){
+    gstControlsEl.style.display = applyGstEl.checked ? '' : 'none';
+    document.getElementById('taxRow').style.display = applyGstEl.checked ? '' : 'none';
+    // set invoice number preview
+    updateInvoiceNumberPrefix();
+    recalc();
+  });
+
+  // Generate a new invoice number according to GST flag
+  function generateInvoiceNumber(isGst){
+    if(isGst){
+      const n = incCounter(STORAGE_KEY_GST);
+      return 'GST-' + pad(n,4);
+    } else {
+      const n = incCounter(STORAGE_KEY_NO_GST);
+      return 'INV-' + pad(n,4);
+    }
+  }
+
+  // Update invoice number prefix when toggling GST (does not increment)
+  function updateInvoiceNumberPrefix(){
+    const current = invNumberEl.value || '';
+    // only set prefix if the current value matches default patterns or is empty
+    const isGst = applyGstEl.checked;
+    if(!current || current.startsWith('INV-') || current.startsWith('GST-')){
+      const next = (isGst ? ('GST-' + pad(getCounter(STORAGE_KEY_GST)+1,4)) : ('INV-' + pad(getCounter(STORAGE_KEY_NO_GST)+1,4)));
+      invNumberEl.value = next;
+    }
+  }
+
+  // New Bill button handler: increments and assigns next number and resets invoice (clears items & bill-to boxes)
+  newBillBtn.addEventListener('click', function(){
+    const isGst = applyGstEl.checked;
+    if(!confirm('Create new bill? This will clear current items.')) return;
+    const next = generateInvoiceNumber(isGst);
+    invNumberEl.value = next;
+    // clear items
+    document.getElementById('items').innerHTML = '';
+    // clear bill-to fields and the three boxes
+    document.getElementById('bill-name').textContent = 'Customer Name';
+    document.getElementById('bill-address').textContent = 'Customer Address line 1';
+    document.getElementById('bill-phone').textContent = 'Phone: ';
+    document.getElementById('bt-field-1').value = '';
+    document.getElementById('bt-field-2').value = '';
+    document.getElementById('bt-field-3').value = '';
+    // reset totals and advance
+    document.getElementById('advance').value = 0;
+    recalc();
+  });
+
+  // Initially set invoice number preview
+  updateInvoiceNumberPrefix();
+
+  // Product form show/hide
+  const productSelect = document.getElementById('productSelect');
+  const forms = {
+    flex: document.getElementById('form-flex'),
+    handbill: document.getElementById('form-handbill'),
+    visiting: document.getElementById('form-visiting'),
+    sadi: document.getElementById('form-sadi')
+  };
+  function showProductForm(prod){ Object.keys(forms).forEach(k => forms[k].style.display = (k===prod ? '' : 'none')); }
+  productSelect.addEventListener('change', ()=> showProductForm(productSelect.value));
+  showProductForm(productSelect.value);
+
+  // Customer modal
+  const modal = document.getElementById('modalBackdrop');
+  const editCustomerBtn = document.getElementById('editCustomerBtn');
+  const modalSave = document.getElementById('modalSave');
+  const modalCancel = document.getElementById('modalCancel');
+  const modalName = document.getElementById('modalName');
+  const modalAddress = document.getElementById('modalAddress');
+  const modalPhone1 = document.getElementById('modalPhone1');
+  const modalPhone2 = document.getElementById('modalPhone2');
+
+  editCustomerBtn.addEventListener('click', function(){
+    modalName.value = document.getElementById('bill-name').textContent.trim();
+    modalAddress.value = document.getElementById('bill-address').textContent.trim();
+    const phoneText = document.getElementById('bill-phone').textContent.replace('Phone:','').trim();
+    const parts = phoneText ? phoneText.split(',').map(s=>s.trim()) : ['',''];
+    modalPhone1.value = parts[0] || '';
+    modalPhone2.value = parts[1] || '';
+    modal.style.display = 'flex';
+  });
+  modalCancel.addEventListener('click', ()=> modal.style.display = 'none');
+  modalSave.addEventListener('click', function(){
+    document.getElementById('bill-name').textContent = modalName.value || 'Customer Name';
+    document.getElementById('bill-address').textContent = modalAddress.value || 'Customer Address';
+    const p1 = modalPhone1.value || '';
+    const p2 = modalPhone2.value || '';
+    const line = 'Phone: ' + (p1 + (p2 ? ', ' + p2 : ''));
+    document.getElementById('bill-phone').textContent = line;
+    modal.style.display = 'none';
+  });
+
+  // Items table helpers
+  const itemsTbody = document.getElementById('items');
+
+  function attachRowListeners(row){
+    const qty = row.querySelector('.qty');
+    const rate = row.querySelector('.rate');
+    const extra = row.querySelector('.extra');
+    const remove = row.querySelector('.remove-btn');
+
+    function updateRow(){
+      const rc = row.dataset.rateCategory || 'per_piece';
+      const sqft = parseNum(row.dataset.sqft || 0);
+      const width = parseNum(row.dataset.width || 0);
+      const q = qty ? parseNum(qty.value) : 0;
+      const r = rate ? parseNum(rate.value) : 0;
+      let amount = 0;
+      if(rc === 'per_sqft') amount = sqft * q * r;
+      else if(rc === 'per_running_ft') amount = width * q * r;
+      else if(rc === 'per_thousand') amount = (q/1000) * r;
+      else amount = q * r;
+      row.querySelector('.amount').textContent = formatNum(amount);
+      const extraPct = extra ? parseNum(extra.value) : 0;
+      const finalPrice = amount * (1 + extraPct/100);
+      row.querySelector('.final').textContent = formatNum(finalPrice);
+      recalc();
+    }
+
+    qty && qty.addEventListener('input', updateRow);
+    rate && rate.addEventListener('input', updateRow);
+    extra && extra.addEventListener('input', updateRow);
+    remove && remove.addEventListener('click', function(){ row.remove(); recalc(); });
+
+    updateRow();
+    updateRowNumbers();
+  }
+
+  function updateRowNumbers(){
+    itemsTbody.querySelectorAll('tr').forEach((r,i)=> r.children[0].textContent = (i+1));
+  }
+
+  function addItem(desc, qtyVal, rateVal, amountVal, rc='per_piece', meta={}){
+    const row = document.createElement('tr');
+    row.dataset.rateCategory = rc;
+    if(meta.sqft) row.dataset.sqft = meta.sqft;
+    if(meta.width) row.dataset.width = meta.width;
+    if(meta.hbSize) row.dataset.hbSize = meta.hbSize;
+    if(meta.hbCustomW) row.dataset.hbCustomW = meta.hbCustomW;
+    if(meta.hbCustomH) row.dataset.hbCustomH = meta.hbCustomH;
+
+    row.innerHTML = `
+      <td class="center"></td>
+      <td><input type="text" class="desc" value="${(desc||'').replace(/"/g,"'")}"/></td>
+      <td><input type="number" class="qty" value="${qtyVal}" min="0" step="1"/></td>
+      <td><input type="number" class="rate" value="${formatNum(rateVal)}" min="0" step="0.01"/></td>
+      <td class="right amount">${formatNum(amountVal)}</td>
+      <td><input type="number" class="extra" value="0" step="0.01"/></td>
+      <td class="right final">${formatNum(amountVal)}</td>
+      <td class="center"><button class="remove-btn" title="Remove">X</button></td>
+    `;
+    itemsTbody.appendChild(row);
+    attachRowListeners(row);
+  }
+
+  // Product add handlers (similar to before)
+  document.getElementById('addFlexBtn').addEventListener('click', function(e){
+    e.preventDefault();
+    const typeLabel = document.getElementById('flexType').value;
+    const rc = document.getElementById('flexRateCategory').value;
+    const w = parseNum(document.getElementById('flexWidth').value);
+    const h = parseNum(document.getElementById('flexHeight').value);
+    const qty = parseNum(document.getElementById('flexQty').value) || 1;
+    const rate = parseNum(document.getElementById('flexRate').value) || 0;
+    let amount = 0;
+    if(rc === 'per_sqft') amount = w * h * qty * rate;
+    else if(rc === 'per_running_ft') amount = w * qty * rate;
+    else amount = qty * rate;
+    const desc = `Flex - ${typeLabel} ${rc === 'per_sqft' ? `(${formatNum(w*h)} sq.ft)` : rc === 'per_running_ft' ? `(width ${formatNum(w)} ft)` : ''}`;
+    const meta = { sqft: (rc === 'per_sqft' ? (w*h) : 0), width: (rc === 'per_running_ft' ? w : 0) };
+    addItem(desc, qty, rate, amount, rc, meta);
+  });
+
+  // Handbill add
+  document.getElementById('hbSize').addEventListener('change', function(){
+    const s = document.getElementById('hbSize').value;
+    document.getElementById('hbCustomW').disabled = (s !== 'custom');
+    document.getElementById('hbCustomH').disabled = (s !== 'custom');
+  });
+  document.getElementById('addHandbillBtn').addEventListener('click', function(e){
+    e.preventDefault();
+    const colour = document.getElementById('hbColour').options[document.getElementById('hbColour').selectedIndex].text;
+    const paper = document.getElementById('hbPaper').options[document.getElementById('hbPaper').selectedIndex].text;
+    const size = document.getElementById('hbSize').value;
+    const qty = parseNum(document.getElementById('hbQty').value) || 0;
+    const rate = parseNum(document.getElementById('hbRate').value) || 0;
+    const customW = parseNum(document.getElementById('hbCustomW').value) || 0;
+    const customH = parseNum(document.getElementById('hbCustomH').value) || 0;
+    const amount = (qty / 1000) * rate;
+    const desc = `Handbill - ${colour} / ${paper} / ${ (size==='custom') ? (`Custom ${customW}×${customH} in`) : size }`;
+    const meta = { hbSize: size, hbCustomW: customW, hbCustomH: customH };
+    addItem(desc, qty, rate, amount, 'per_thousand', meta);
+  });
+
+  // Visiting and Sadi add
+  document.getElementById('addVisitingBtn').addEventListener('click', function(e){
+    e.preventDefault();
+    const desc = document.getElementById('visitingDesc').value || 'Visiting Cards';
+    const qty = parseNum(document.getElementById('visitingQty').value) || 0;
+    const rate = parseNum(document.getElementById('visitingRate').value) || 0;
+    const amount = qty * rate;
+    addItem(desc, qty, rate, amount, 'per_piece', {});
+  });
+  document.getElementById('addSadiBtn').addEventListener('click', function(e){
+    e.preventDefault();
+    const desc = document.getElementById('sadiDesc').value || 'Sadi Card';
+    const qty = parseNum(document.getElementById('sadiQty').value) || 0;
+    const rate = parseNum(document.getElementById('sadiRate').value) || 0;
+    const amount = qty * rate;
+    addItem(desc, qty, rate, amount, 'per_piece', {});
+  });
+
+  // Recalc totals, GST optional, rounding, advance/rest
+  function recalc(){
+    let subtotal = 0;
+    itemsTbody.querySelectorAll('tr').forEach(r=>{
+      const finalCell = r.querySelector('.final');
+      subtotal += parseNum(finalCell?.textContent || 0);
+    });
+
+    const gstOn = applyGstEl.checked;
+    const taxRate = gstOn ? parseNum(taxRateEl.value || 0) : 0;
+    taxRateLabel.textContent = (taxRate % 1 === 0) ? String(taxRate) : formatNum(taxRate);
+    const tax = subtotal * taxRate / 100;
+    const totalBeforeRound = subtotal + tax;
+    const totalPayable = Math.round(totalBeforeRound);
+    const roundOff = totalPayable - totalBeforeRound;
+    const advance = parseNum(document.getElementById('advance').value || 0);
+    const rest = Math.max(0, totalPayable - advance);
+
+    document.getElementById('subtotal').textContent = formatNum(subtotal);
+    document.getElementById('tax').textContent = formatNum(tax);
+    document.getElementById('totalBeforeRound').textContent = formatNum(totalBeforeRound);
+    document.getElementById('roundOff').textContent = (roundOff === 0) ? formatNum(0) : (roundOff > 0 ? '+' + formatNum(roundOff) : formatNum(roundOff));
+    document.getElementById('totalPayable').textContent = formatNum(totalPayable);
+    document.getElementById('restBalance').textContent = formatNum(rest);
+    updateRowNumbers();
+  }
+
+  document.getElementById('advance').addEventListener('input', recalc);
+  taxRateEl.addEventListener('input', recalc);
+
+  // Observe additions
+  const observer = new MutationObserver((mutations)=>{ mutations.forEach(m=>{ if(m.addedNodes.length){ m.addedNodes.forEach(node=>{ if(node.nodeType===1 && node.tagName==='TR') attachRowListeners(node); }); } }); });
+  observer.observe(itemsTbody, { childList: true });
+
+  // JSON export includes GST flag and GSTIN
+  function downloadJSON(){
+    const rows = [];
+    itemsTbody.querySelectorAll('tr').forEach(r=>{
+      rows.push({
+        desc: r.querySelector('.desc')?.value || '',
+        qty: parseNum(r.querySelector('.qty')?.value || 0),
+        rate: parseNum(r.querySelector('.rate')?.value || 0),
+        amount: parseNum(r.querySelector('.amount')?.textContent || 0),
+        extraPct: parseNum(r.querySelector('.extra')?.value || 0),
+        final: parseNum(r.querySelector('.final')?.textContent || 0),
+        rateCategory: r.dataset.rateCategory || 'per_piece',
+        sqft: parseNum(r.dataset.sqft || 0),
+        widthFt: parseNum(r.dataset.width || 0),
+        hbSize: r.dataset.hbSize || null,
+        hbCustomW: parseNum(r.dataset.hbCustomW || 0),
+        hbCustomH: parseNum(r.dataset.hbCustomH || 0)
+      });
+    });
+    const invoice = {
+      company: "Sri Ram Printing Press",
+      address: document.getElementById('comp-address').textContent,
+      phones: document.getElementById('comp-phones').textContent,
+      invoice_no: invNumberEl.value,
+      applyGst: applyGstEl.checked,
+      gstin: gstinEl.value || null,
+      paymentMethod: document.getElementById('paymentMethod').value,
+      customer: {
+        name: document.getElementById('bill-name').textContent,
+        address: document.getElementById('bill-address').textContent,
+        phones: document.getElementById('bill-phone').textContent,
+        fields: [
+          document.getElementById('bt-field-1').value || null,
+          document.getElementById('bt-field-2').value || null,
+          document.getElementById('bt-field-3').value || null
+        ]
+      },
+      items: rows,
+      subtotal: parseNum(document.getElementById('subtotal').textContent),
+      taxRate: parseNum(taxRateEl.value || 0),
+      tax: parseNum(document.getElementById('tax').textContent),
+      totalBeforeRound: parseNum(document.getElementById('totalBeforeRound').textContent),
+      roundOff: parseNum(document.getElementById('roundOff').textContent.replace(/,/g,'') || 0),
+      advance: parseNum(document.getElementById('advance').value || 0),
+      totalPayable: parseNum(document.getElementById('totalPayable').textContent),
+      restBalance: parseNum(document.getElementById('restBalance').textContent)
+    };
+    const a = document.createElement('a');
+    a.href = 'data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(invoice, null, 2));
+    a.download = (invoice.invoice_no||'invoice') + '.json';
+    a.click();
+  }
+  window.downloadJSON = downloadJSON;
+
+  // Initial recalculation and GST visibility
+  document.addEventListener('DOMContentLoaded', function(){
+    applyGstEl.dispatchEvent(new Event('change'));
+    recalc();
+  });
+</script>
+</body>
+</html>
