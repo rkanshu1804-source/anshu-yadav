@@ -126,7 +126,7 @@
             <option value="flex">Flex</option>
             <option value="handbill">Handbill</option>
             <option value="visiting">Visiting Card</option>
-            <option value="sadi">Sadi Card</option>
+            <option value="sadi">Sadi Card / Abhinandan Patra</option>
           </select>
         </div>
         <div style="flex:1;">
@@ -245,48 +245,59 @@
         <div class="muted-note">Price per 1000: Amount = (qty / 1000) × rate_per_1000. Custom size inputs are for metadata only.</div>
       </div>
 
-      <!-- Visiting card form -->
+      <!-- Visiting card form (per 1000) -->
       <div class="box controls" id="form-visiting" style="display:none;">
         <div style="display:flex; gap:12px; align-items:center; flex-wrap:wrap;">
-          <div style="width:240px;">
-            <label class="small-label">Description</label>
-            <input id="visitingDesc" type="text" value="Visiting Cards - Double Sided (100 qty)"/>
-          </div>
           <div style="width:90px;">
-            <label class="small-label">Qty</label>
-            <input id="visitingQty" type="number" min="1" step="1" value="100"/>
+            <label class="small-label">Qty (pcs)</label>
+            <input id="visitingQty" type="number" min="1" step="1" value="1000"/>
           </div>
           <div style="width:120px;">
-            <label class="small-label">Rate ₹ (you enter)</label>
-            <input id="visitingRate" type="number" min="0" step="0.01" value="1200"/>
+            <label class="small-label">Per 1000 ₹ (you enter)</label>
+            <input id="visitingRate" type="number" min="0" step="0.01" value=""/>
           </div>
           <div style="width:100px;">
             <label class="small-label">&nbsp;</label>
-            <button class="btn" id="addVisitingBtn">Add</button>
+            <button class="btn" id="addVisitingBtn">Add Visiting Card</button>
           </div>
         </div>
+        <div class="muted-note">Visiting Cards — price calculated per 1000. Amount = (qty / 1000) × rate_per_1000.</div>
       </div>
 
-      <!-- Sadi Card form -->
+      <!-- Sadi Card & Abhinandan Patra form (per 100) -->
       <div class="box controls" id="form-sadi" style="display:none;">
-        <div style="display:flex; gap:12px; align-items:center; flex-wrap:wrap;">
-          <div style="width:240px;">
-            <label class="small-label">Description</label>
-            <input id="sadiDesc" type="text" value="Sadi Card Printing"/>
+        <div style="display:flex; gap:12px; align-items:flex-start; flex-wrap:wrap;">
+          <div style="width:180px;">
+            <label class="small-label">Item Type</label>
+            <select id="sadiItemType">
+              <option value="sadi">Sadi Card</option>
+              <option value="abhinandan_multi">Abhinandan Patra - Multi colour</option>
+              <option value="abhinandan_single">Abhinandan Patra - Single colour</option>
+              <option value="abhinandan_frame">Abhinandan Patra - Frame</option>
+            </select>
           </div>
+
           <div style="width:90px;">
-            <label class="small-label">Qty</label>
+            <label class="small-label">Qty (pcs)</label>
             <input id="sadiQty" type="number" min="1" step="1" value="100"/>
           </div>
-          <div style="width:120px;">
-            <label class="small-label">Rate ₹ (you enter)</label>
-            <input id="sadiRate" type="number" min="0" step="0.01" value="150"/>
+
+          <div style="width:140px;">
+            <label class="small-label">Printed Price ₹/100</label>
+            <input id="sadiPrintedPrice" type="number" min="0" step="0.01" value=""/>
           </div>
+
+          <div style="width:140px;">
+            <label class="small-label">Given Price ₹/100</label>
+            <input id="sadiGivenPrice" type="number" min="0" step="0.01" value=""/>
+          </div>
+
           <div style="width:100px;">
             <label class="small-label">&nbsp;</label>
             <button class="btn" id="addSadiBtn">Add</button>
           </div>
         </div>
+        <div class="muted-note">Sadi Card & Abhinandan Patra — price calculated per 100. Amount = (qty / 100) × printed_price_per_100. Both Printed and Given prices are recorded.</div>
       </div>
     </div>
 
@@ -427,7 +438,6 @@
   applyGstEl.addEventListener('change', function(){
     gstControlsEl.style.display = applyGstEl.checked ? '' : 'none';
     document.getElementById('taxRow').style.display = applyGstEl.checked ? '' : 'none';
-    // set invoice number preview
     updateInvoiceNumberPrefix();
     recalc();
   });
@@ -446,7 +456,6 @@
   // Update invoice number prefix when toggling GST (does not increment)
   function updateInvoiceNumberPrefix(){
     const current = invNumberEl.value || '';
-    // only set prefix if the current value matches default patterns or is empty
     const isGst = applyGstEl.checked;
     if(!current || current.startsWith('INV-') || current.startsWith('GST-')){
       const next = (isGst ? ('GST-' + pad(getCounter(STORAGE_KEY_GST)+1,4)) : ('INV-' + pad(getCounter(STORAGE_KEY_NO_GST)+1,4)));
@@ -454,27 +463,23 @@
     }
   }
 
-  // New Bill button handler: increments and assigns next number and resets invoice (clears items & bill-to boxes)
+  // New Bill button handler
   newBillBtn.addEventListener('click', function(){
     const isGst = applyGstEl.checked;
     if(!confirm('Create new bill? This will clear current items.')) return;
     const next = generateInvoiceNumber(isGst);
     invNumberEl.value = next;
-    // clear items
     document.getElementById('items').innerHTML = '';
-    // clear bill-to fields and the three boxes
     document.getElementById('bill-name').textContent = 'Customer Name';
     document.getElementById('bill-address').textContent = 'Customer Address line 1';
     document.getElementById('bill-phone').textContent = 'Phone: ';
     document.getElementById('bt-field-1').value = '';
     document.getElementById('bt-field-2').value = '';
     document.getElementById('bt-field-3').value = '';
-    // reset totals and advance
     document.getElementById('advance').value = 0;
     recalc();
   });
 
-  // Initially set invoice number preview
   updateInvoiceNumberPrefix();
 
   // Product form show/hide
@@ -538,6 +543,7 @@
       if(rc === 'per_sqft') amount = sqft * q * r;
       else if(rc === 'per_running_ft') amount = width * q * r;
       else if(rc === 'per_thousand') amount = (q/1000) * r;
+      else if(rc === 'per_hundred') amount = (q/100) * r;
       else amount = q * r;
       row.querySelector('.amount').textContent = formatNum(amount);
       const extraPct = extra ? parseNum(extra.value) : 0;
@@ -567,6 +573,8 @@
     if(meta.hbSize) row.dataset.hbSize = meta.hbSize;
     if(meta.hbCustomW) row.dataset.hbCustomW = meta.hbCustomW;
     if(meta.hbCustomH) row.dataset.hbCustomH = meta.hbCustomH;
+    if(meta.sadiPrintedPrice !== undefined) row.dataset.sadiPrintedPrice = meta.sadiPrintedPrice;
+    if(meta.sadiGivenPrice !== undefined) row.dataset.sadiGivenPrice = meta.sadiGivenPrice;
 
     row.innerHTML = `
       <td class="center"></td>
@@ -582,7 +590,7 @@
     attachRowListeners(row);
   }
 
-  // Product add handlers (similar to before)
+  // Add Flex
   document.getElementById('addFlexBtn').addEventListener('click', function(e){
     e.preventDefault();
     const typeLabel = document.getElementById('flexType').value;
@@ -600,7 +608,7 @@
     addItem(desc, qty, rate, amount, rc, meta);
   });
 
-  // Handbill add
+  // Add Handbill
   document.getElementById('hbSize').addEventListener('change', function(){
     const s = document.getElementById('hbSize').value;
     document.getElementById('hbCustomW').disabled = (s !== 'custom');
@@ -621,22 +629,28 @@
     addItem(desc, qty, rate, amount, 'per_thousand', meta);
   });
 
-  // Visiting and Sadi add
+  // Add Visiting Card (per 1000)
   document.getElementById('addVisitingBtn').addEventListener('click', function(e){
     e.preventDefault();
-    const desc = document.getElementById('visitingDesc').value || 'Visiting Cards';
     const qty = parseNum(document.getElementById('visitingQty').value) || 0;
     const rate = parseNum(document.getElementById('visitingRate').value) || 0;
-    const amount = qty * rate;
-    addItem(desc, qty, rate, amount, 'per_piece', {});
+    const amount = (qty / 1000) * rate;
+    const desc = `Visiting Cards`;
+    addItem(desc, qty, rate, amount, 'per_thousand', {});
   });
+
+  // Add Sadi Card / Abhinandan Patra (per 100)
   document.getElementById('addSadiBtn').addEventListener('click', function(e){
     e.preventDefault();
-    const desc = document.getElementById('sadiDesc').value || 'Sadi Card';
+    const itemType = document.getElementById('sadiItemType').value;
+    const typeLabel = document.getElementById('sadiItemType').options[document.getElementById('sadiItemType').selectedIndex].text;
     const qty = parseNum(document.getElementById('sadiQty').value) || 0;
-    const rate = parseNum(document.getElementById('sadiRate').value) || 0;
-    const amount = qty * rate;
-    addItem(desc, qty, rate, amount, 'per_piece', {});
+    const printedPrice = parseNum(document.getElementById('sadiPrintedPrice').value) || 0;
+    const givenPrice = parseNum(document.getElementById('sadiGivenPrice').value) || 0;
+    const amount = (qty / 100) * printedPrice;
+    const desc = typeLabel;
+    const meta = { sadiPrintedPrice: printedPrice, sadiGivenPrice: givenPrice };
+    addItem(desc, qty, printedPrice, amount, 'per_hundred', meta);
   });
 
   // Recalc totals, GST optional, rounding, advance/rest
@@ -673,7 +687,7 @@
   const observer = new MutationObserver((mutations)=>{ mutations.forEach(m=>{ if(m.addedNodes.length){ m.addedNodes.forEach(node=>{ if(node.nodeType===1 && node.tagName==='TR') attachRowListeners(node); }); } }); });
   observer.observe(itemsTbody, { childList: true });
 
-  // JSON export includes GST flag and GSTIN
+  // JSON export
   function downloadJSON(){
     const rows = [];
     itemsTbody.querySelectorAll('tr').forEach(r=>{
@@ -689,7 +703,9 @@
         widthFt: parseNum(r.dataset.width || 0),
         hbSize: r.dataset.hbSize || null,
         hbCustomW: parseNum(r.dataset.hbCustomW || 0),
-        hbCustomH: parseNum(r.dataset.hbCustomH || 0)
+        hbCustomH: parseNum(r.dataset.hbCustomH || 0),
+        sadiPrintedPrice: parseNum(r.dataset.sadiPrintedPrice || 0),
+        sadiGivenPrice: parseNum(r.dataset.sadiGivenPrice || 0)
       });
     });
     const invoice = {
@@ -727,7 +743,7 @@
   }
   window.downloadJSON = downloadJSON;
 
-  // Initial recalculation and GST visibility
+  // Initial recalculation
   document.addEventListener('DOMContentLoaded', function(){
     applyGstEl.dispatchEvent(new Event('change'));
     recalc();
